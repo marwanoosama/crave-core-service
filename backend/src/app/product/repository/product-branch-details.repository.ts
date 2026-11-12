@@ -7,9 +7,9 @@ const PBD_COLUMNS = ['id', 'branch_id', 'product_id', 'price', 'stock', 'is_avai
 
 function toEntity(row: any): ProductBranchDetails {
     return new ProductBranchDetails({
-        id: row.id,
-        branchId: row.branch_id,
-        productId: row.product_id,
+        id: Number(row.id),
+        branchId: Number(row.branch_id),
+        productId: Number(row.product_id),
         price: row.price,
         stock: row.stock,
         isAvailable: row.is_available,

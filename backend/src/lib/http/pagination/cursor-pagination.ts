@@ -61,7 +61,7 @@ export function buildPaginationResult<T>(rows: T[], limit: number, sortBy: strin
 
     if(data.length > 0) {
           const lastItem = data[data.length - 1] as any;
-          nextCursor = hasMore && lastItem ? String(lastItem[sortBy]): null;
+          nextCursor = hasMore && lastItem?.[sortBy] != null ? String(lastItem[sortBy]): null;
     }
     return {
         data,

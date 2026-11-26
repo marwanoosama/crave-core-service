@@ -1,0 +1,57 @@
+# Test stack used by CI (.github/workflows/ci.yml) and for local integration runs:
+#   docker compose -f docker-compose.test.yaml up --abort-on-container-exit --exit-code-from test
+#
+# The integration suite currently only needs Postgres: email and cache
+# providers are jest-stubbed, and RabbitMQ is only used by the worker, which
+# the tests never boot. Redis is here because tests may exercise the real
+# cache provider in the future.
+
+name: crave-core-test
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.6
+    environment:
+      POSTGRES_DB: quickbite_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "05052004"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d quickbite_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  test:
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - .:/app
+      # shadow the host's node_modules: native deps (bcrypt) must be built for
+      # the container's node/alpine, not the developer's machine
+      - test_node_modules:/app/node_modules
+    environment:
+      # the only values .env.test can't know in a container; dotenv
+      # (tests/helpers/load-test-env.ts) never overwrites vars set here, so
+      # everything else — secrets, mail creds, migration paths — still comes
+      # from .env.test
+      DB_HOST: postgres
+      DB_PASSWORD: "05052004"
+      # ready for tests that exercise the real cache provider
+      REDIS_HOST: redis
+    command: sh -c "npm ci --no-audit --no-fund && npm run test:integration"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  test_node_modules:

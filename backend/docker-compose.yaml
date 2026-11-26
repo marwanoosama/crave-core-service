@@ -1,12 +1,14 @@
+name: crave-core
+
 services:
   postgres:
-    image: postgres:18
+    image: postgis/postgis:18-3.6
     container_name: crave-core-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: quickbite_core
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 05052004
+      POSTGRES_PASSWORD: "05052004"
     ports:
       - "5434:5432"
     volumes:
@@ -38,6 +40,21 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       retries: 10
+  # one-shot: runs knex migrations (compiled to dist) before the app starts
+  crave-core-migrate:
+    build: .
+    image: crave-core-service:latest
+    restart: "no"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      DB_MIGRATION_DIRECTORY: dist/migrations
+      DB_MIGRATION_EXTENSION: js
+    command: ["npx", "knex", "--knexfile", "dist/lib/knex/knexfile.js", "migrate:latest"]
+    depends_on:
+      postgres:
+        condition: service_healthy
   crave-core-service:
     build: .
     image: crave-core-service:latest
@@ -58,6 +75,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      crave-core-migrate:
+        condition: service_completed_successfully
   crave-core-worker:
     build: .
     image: crave-core-service:latest
@@ -77,6 +96,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      crave-core-migrate:
+        condition: service_completed_successfully
 
 
 volumes:
